@@ -166,7 +166,7 @@ th:first-child,td:first-child{text-align:left}
     <div id="nuageBloc" hidden><h2>Sauvegarde automatique</h2><div class="card" id="nuage"></div></div>
     <h2>Sauvegarde</h2>
     <div class="line"><button class="btn2" id="xJs" hidden>Télécharger une sauvegarde complète</button><button class="btn2" id="xDl" hidden>Télécharger en CSV</button><button class="btn2" id="xCp">Copier en CSV</button></div>
-    <div id="restoreBox" hidden><label for="xIn">Restaurer une sauvegarde complète</label><input id="xIn" type="file" accept=".json,application/json"><p class="mut">Tout ce qui est sur cet appareil est remplacé par le contenu du fichier.</p></div>
+    <div id="restoreBox" hidden><label for="xIn">Restaurer une sauvegarde complète</label><input id="xIn" type="file" accept=".json,application/json" hidden><button class="btn2" id="xCh">Choisir le fichier de sauvegarde</button><div class="msg" id="xRes" role="status" hidden></div><p class="mut">Tout ce qui est sur cet appareil est remplacé par le contenu du fichier.</p></div>
     <p class="mut" id="xNote"></p>
     <p class="mut" id="locNote">Cette version marche sans Claude et sans internet. Tes données restent sur cet appareil, dans ce navigateur : fais une sauvegarde complète de temps en temps.</p>
   </section>
@@ -662,14 +662,22 @@ const dlShim = { save: async ({ filename, data }) => { const a = document.create
 const remplacer = o => { S = { cfg: o.cfg, months: o.months }; persist(); cfg = { ...structuredClone(DEFAULT), ...o.cfg }; curM = periodOf(today); fireAll(); };
 window.mesComptes = { lire: () => JSON.parse(JSON.stringify({ cfg: S.cfg, months: S.months })), remplacer };
 $('#restoreBox').hidden = false;
+const compter = o => Object.values(o.months).reduce((s, m) => s + Object.values(m?.e || {}).filter(Boolean).length, 0);
+const resultat = t => { const r = $('#xRes'); r.textContent = t; r.hidden = !t; r.style.cssText = t.startsWith('✅') ? 'background:var(--card);border:2px solid var(--rev)' : ''; };
+$('#xCh').addEventListener('click', () => { resultat(''); $('#xIn').click(); });
 $('#xIn').addEventListener('change', ev => {
   const f = ev.target.files?.[0]; if (!f) return;
+  resultat('Lecture du fichier…');
   new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsText(f); }).then(t => {
     const o = JSON.parse(t);
     if (!o || o.app !== 'mes-comptes' || !o.cfg || !o.months) throw new Error('format');
     remplacer(o);
-    $('#xNote').textContent = `Sauvegarde du ${o.date || '?'} restaurée.`;
-  }).catch(() => { $('#xNote').textContent = "Ce fichier n'est pas une sauvegarde de Mes comptes."; });
+    let garde = false; try { garde = localStorage.getItem(KEY) === JSON.stringify(S); } catch {}
+    const n = compter(o), ops = `${num(n)} opération${n > 1 ? 's' : ''}`, du = /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? ` (sauvegarde du ${parseD(o.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })})` : '';
+    resultat(!garde ? "⚠️ Cet appareil n'a pas pu garder le contenu du fichier. Ne ferme pas l'appli et fais une sauvegarde complète."
+      : n ? `✅ ${ops} restaurée${n > 1 ? 's' : ''}${du}. Va voir dans Mois.`
+      : `⚠️ Ce fichier ne contient aucune opération${du}. Si tu attendais tes comptes, choisis un autre fichier.`);
+  }).catch(() => resultat("⚠️ Ce fichier n'est pas une sauvegarde de Mes comptes. Rien n'a été changé. Cherche un fichier « mes-comptes-sauvegarde-… .json »."));
   ev.target.value = '';
 });
 const C = { use: async n => n === 'db' ? ldb : n === 'downloads' ? dlShim : null };

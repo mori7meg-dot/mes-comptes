@@ -1,4 +1,4 @@
-const CACHE = 'mes-comptes-v2';
+const CACHE = 'mes-comptes-v3';
 const FILES = ['./', './index.html', './sauvegarde.js', './nuage.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 /* Seuls l'appli, ses polices et le kit Firebase sont gardés hors ligne. Les échanges avec le cloud ne passent jamais par ce cache. */
 const GARDER = u => u.origin === location.origin || u.origin === 'https://fonts.googleapis.com' || u.origin === 'https://fonts.gstatic.com' || (u.origin === 'https://www.gstatic.com' && u.pathname.startsWith('/firebasejs/'));
