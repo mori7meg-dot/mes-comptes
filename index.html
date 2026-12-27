@@ -74,11 +74,15 @@ label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .tiles div{background:var(--card);border-radius:14px;padding:12px}
 .tiles b{display:block;font-size:24px;font-weight:800;line-height:1.15}
-.bars .l{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;margin:5px 0;font-size:14px}
-.bars .l.w{grid-template-columns:minmax(0,9em) minmax(0,1fr) auto}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px}
+.bars:has(.w){grid-template-columns:minmax(0,10em) minmax(0,1fr) auto}
+.bars .l{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;margin:5px 0;font-size:14px}
+.bars .l>:first-child{display:flex;align-items:center;overflow-wrap:anywhere}
+.bars .l>:last-child{text-align:right}
 .track{position:relative;height:22px;background:var(--card);border-radius:6px;overflow:hidden}
 .track i{position:absolute;inset:0 auto 0 0;border-radius:6px}
 .track s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.pt{flex:none;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .ok{color:var(--rev);font-weight:800}
 .ko{color:var(--mut)}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -104,7 +108,7 @@ th:first-child,td:first-child{text-align:left}
 </style>
 </head>
 <body>
-<header style="padding:10px 16px;font-weight:800">Mes comptes</header>
+<header style="padding:10px 16px;font-weight:800;display:flex;justify-content:space-between;gap:8px;align-items:center">Mes comptes<a id="nuagePuce" class="mut" href="#reglages" style="text-decoration:none;font-weight:600;font-size:13px;text-align:right" hidden></a></header>
 <main>
   <div class="msg" id="status" hidden></div>
 
@@ -159,11 +163,12 @@ th:first-child,td:first-child{text-align:left}
     <p class="mut" id="cHelp">Coche « bien-être » pour les catégories qui comptent dans ton budget bien-être.</p>
     <div id="cats"></div>
     <div class="catl"><input id="cNew" type="text" placeholder="Nouvelle catégorie"><button class="btn" id="cAdd">Ajouter</button></div>
+    <div id="nuageBloc" hidden><h2>Sauvegarde automatique</h2><div class="card" id="nuage"></div></div>
     <h2>Sauvegarde</h2>
     <div class="line"><button class="btn2" id="xJs" hidden>Télécharger une sauvegarde complète</button><button class="btn2" id="xDl" hidden>Télécharger en CSV</button><button class="btn2" id="xCp">Copier en CSV</button></div>
     <div id="restoreBox" hidden><label for="xIn">Restaurer une sauvegarde complète</label><input id="xIn" type="file" accept=".json,application/json"><p class="mut">Tout ce qui est sur cet appareil est remplacé par le contenu du fichier.</p></div>
     <p class="mut" id="xNote"></p>
-    <p class="mut">Cette version marche sans Claude et sans internet. Tes données restent sur cet appareil, dans ce navigateur : fais une sauvegarde complète de temps en temps.</p>
+    <p class="mut" id="locNote">Cette version marche sans Claude et sans internet. Tes données restent sur cet appareil, dans ce navigateur : fais une sauvegarde complète de temps en temps.</p>
   </section>
 </main>
 
@@ -330,6 +335,15 @@ function rowHTML(e) {
 }
 
 /* ---------- Bilan de l'année ---------- */
+/* Une couleur fixe par mois (sans rouge, réservé aux dépassements) et par catégorie (elle ne change pas avec le classement). */
+const moisCol = i => { const h = 50 + (i * 5 % 12) * 26, l = i % 2; return `light-dark(oklch(${l ? .48 : .6} .15 ${h}),oklch(${l ? .66 : .78} .14 ${h}))`; };
+const catCol = id => {
+  const perso = cfg.dep.filter(c => !/^d\d{1,2}$/.test(c.id));
+  const s = /^d\d{1,2}$/.test(id) ? +id.slice(1) - 1 : 33 + Math.max(0, perso.findIndex(c => c.id === id));
+  const r = Math.floor(s / 12) % 3, h = (s * 5 % 12) * 30 + r * 10;
+  return `light-dark(oklch(${[.6, .48, .36][r]} ${[.17, .13, .09][r]} ${h}),oklch(${[.72, .6, .85][r]} ${[.15, .14, .09][r]} ${h}))`;
+};
+const pt = c => `<span class="pt" style="background:${c}"></span>`;
 function renderBilan() {
   $('#yTitle').textContent = 'Bilan ' + curY;
   const per = MS.map((_, i) => {
@@ -362,7 +376,7 @@ function renderBilan() {
   h += `<h2>Mon épargne mois par mois</h2><div class="bars">` + per.map(p => {
     const v = sav(p), w = Math.max(0, v) / maxEp * 100;
     const mark = goal && p.i < lastM && p.list.length ? (v >= goal ? '<span class="ok">✓</span>' : '<span class="ko">✗</span>') : '';
-    return `<div class="l"><span>${MS[p.i]}</span><span class="track"><i class="be" style="width:${w}%"></i>${goal ? `<s style="left:${goal / maxEp * 100}%"></s>` : ''}</span><span>${num(v)} ${mark}</span></div>`;
+    return `<div class="l m"><span>${pt(moisCol(p.i))}${MS[p.i]}</span><span class="track"><i style="width:${w}%;background:${moisCol(p.i)}"></i>${goal ? `<s style="left:${goal / maxEp * 100}%"></s>` : ''}</span><span>${num(v)} ${mark}</span></div>`;
   }).join('') + `</div><p class="mut">${goal ? 'Le trait noir marque ton objectif du mois. ' : ''}Sans tes placements en bourse, qui ont leur ligne à part.</p>`;
   if (gBo || per.some(p => p.T.bo)) {
     const maxBo = Math.max(gBo, ...per.map(p => Math.abs(p.T.bo)), 1);
@@ -381,15 +395,15 @@ function renderBilan() {
     const maxBw = Math.max(gBw, ...per.map(p => p.T.bw), 1);
     h += `<h2>Mon budget bien-être</h2><div class="bars">` + per.map(p => {
       const v = p.T.bw, over = gBw && v > gBw;
-      return `<div class="l"><span>${MS[p.i]}</span><span class="track"><i style="width:${v / maxBw * 100}%;background:${over ? 'var(--dep)' : 'var(--acc)'}"></i>${gBw ? `<s style="left:${gBw / maxBw * 100}%"></s>` : ''}</span><span>${num(v)}</span></div>`;
-    }).join('') + `</div><p class="mut">${gBw ? 'Le trait marque ton budget de ' + F(gBw) + ' par mois. En rouge : budget dépassé.' : 'Fixe un budget bien-être dans Réglages pour le voir ici.'}${gBw && cfg.bwFrom ? ' Ta cagnotte bien-être aujourd\'hui : ' + F(cagnotte(periodOf(today))) + ', sans compter ce mois-ci.' : ''}</p>`;
+      return `<div class="l m"><span>${pt(moisCol(p.i))}${MS[p.i]}</span><span class="track"><i style="width:${v / maxBw * 100}%;background:${moisCol(p.i)}"></i>${gBw ? `<s style="left:${gBw / maxBw * 100}%"></s>` : ''}</span><span>${over ? `<b class="cd">⚠️ ${num(v)}</b>` : num(v)}</span></div>`;
+    }).join('') + `</div><p class="mut">${gBw ? 'Le trait marque ton budget de ' + F(gBw) + ' par mois. ⚠️ et montant en rouge : budget dépassé.' : 'Fixe un budget bien-être dans Réglages pour le voir ici.'}${gBw && cfg.bwFrom ? ' Ta cagnotte bien-être aujourd\'hui : ' + F(cagnotte(periodOf(today))) + ', sans compter ce mois-ci.' : ''}</p>`;
   }
 
-  const byCat = {};
-  for (const p of per) for (const e of p.list) if (e.t === 'dep') { const n = catName('dep', e.c, e.cn); byCat[n] = (byCat[n] || 0) + e.a; }
+  const byCat = {}, idCat = {};
+  for (const p of per) for (const e of p.list) if (e.t === 'dep') { const n = catName('dep', e.c, e.cn); byCat[n] = (byCat[n] || 0) + e.a; idCat[n] ||= e.c; }
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const maxC = cats[0]?.[1] || 1;
-  h += `<h2>Mes dépenses par catégorie</h2>` + (cats.length ? `<div class="bars">` + cats.map(([n, v]) => `<div class="l w"><span>${esc(n)}</span><span class="track"><i class="bd" style="width:${v / maxC * 100}%"></i></span><span>${num(v)}</span></div>`).join('') + '</div>' : '<p class="empty">Aucune dépense notée cette année.</p>');
+  h += `<h2>Mes dépenses par catégorie</h2>` + (cats.length ? `<div class="bars">` + cats.map(([n, v]) => `<div class="l w"><span>${pt(catCol(idCat[n]))}${esc(n)}</span><span class="track"><i style="width:${v / maxC * 100}%;background:${catCol(idCat[n])}"></i></span><span>${num(v)}</span></div>`).join('') + '</div>' : '<p class="empty">Aucune dépense notée cette année.</p>');
   $('#bilan').innerHTML = h;
 }
 
@@ -625,7 +639,7 @@ const KEY = 'mes-comptes-v1';
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { S = null; }
 if (!S) { const el = document.getElementById('seed'); S = el ? JSON.parse(el.textContent) : { cfg: structuredClone(DEFAULT), months: {} }; }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { status("Cet appareil n'a pas pu enregistrer. Fais une sauvegarde complète dans Réglages."); } };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { status("Cet appareil n'a pas pu enregistrer. Fais une sauvegarde complète dans Réglages."); } dispatchEvent(new Event('mes-comptes-change')); };
 const mergeD = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') mergeD(a[k], b[k]); else a[k] = b[k]; } return a; };
 const subsC = [], subsD = {};
 const fireAll = () => setTimeout(() => { subsC.forEach(f => f()); Object.values(subsD).flat().forEach(f => f()); }, 0);
@@ -645,13 +659,15 @@ const ldb = {
   }
 };
 const dlShim = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); } };
+const remplacer = o => { S = { cfg: o.cfg, months: o.months }; persist(); cfg = { ...structuredClone(DEFAULT), ...o.cfg }; curM = periodOf(today); fireAll(); };
+window.mesComptes = { lire: () => JSON.parse(JSON.stringify({ cfg: S.cfg, months: S.months })), remplacer };
 $('#restoreBox').hidden = false;
 $('#xIn').addEventListener('change', ev => {
   const f = ev.target.files?.[0]; if (!f) return;
   new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsText(f); }).then(t => {
     const o = JSON.parse(t);
     if (!o || o.app !== 'mes-comptes' || !o.cfg || !o.months) throw new Error('format');
-    S = { cfg: o.cfg, months: o.months }; persist(); cfg = { ...structuredClone(DEFAULT), ...o.cfg }; curM = periodOf(today); fireAll();
+    remplacer(o);
     $('#xNote').textContent = `Sauvegarde du ${o.date || '?'} restaurée.`;
   }).catch(() => { $('#xNote').textContent = "Ce fichier n'est pas une sauvegarde de Mes comptes."; });
   ev.target.value = '';
@@ -697,6 +713,7 @@ else {
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module" src="sauvegarde.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
